@@ -1,0 +1,40 @@
+name: Tieba Auto Sign
+
+on:
+  schedule:
+    # UTC 00:05 = 北京时间 08:05，每天一次
+    # 时间有意不取整点，避开 GitHub 的高峰排队
+    - cron: '5 0 * * *'
+  workflow_dispatch:        # 允许手动触发，方便第一次测试
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run tieba sign
+        env:
+          BDUSS: ${{ secrets.BDUSS }}
+        run: python sign.py
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "### 贴吧签到完成" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- 运行时间: $(date -u '+%Y-%m-%d %H:%M UTC')" >> $GITHUB_STEP_SUMMARY
+          echo "- 状态: ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "详细统计请查看上方 **Run tieba sign** 步骤的日志。" >> $GITHUB_STEP_SUMMARY

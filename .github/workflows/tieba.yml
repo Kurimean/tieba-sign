@@ -2,18 +2,28 @@ name: Tieba Auto Sign
 
 on:
   schedule:
-    # UTC 00:05 = 北京时间 08:05，每天一次
-    # 时间有意不取整点，避开 GitHub 的高峰排队
-    - cron: '5 0 * * *'
-  workflow_dispatch:        # 允许手动触发，方便第一次测试
+    # GitHub 官方承认 cron 在高峰期会延迟甚至丢弃，所以一天布 6 个点。
+    # 脚本是幂等的：靠贴吧接口的 is_sign 字段，已签到的吧直接跳过，
+    # 因此重复运行无害，且后续几次只拉列表、几秒就结束。
+    #
+    # 格式: 分 时 日 月 周（UTC）
+    # UTC  0:05  4:05  8:05 12:05 16:05 20:05
+    # 北京 08:05 12:05 16:05 20:05 00:05 04:05
+    - cron: '5 0,4,8,12,16,20 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  # 避免上一次还没跑完就被下一次触发打断
+  group: tieba-sign
+  cancel-in-progress: false
+
 jobs:
   sign:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - name: Checkout
@@ -32,9 +42,9 @@ jobs:
       - name: Summary
         if: always()
         run: |
-          echo "### 贴吧签到完成" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- 运行时间: $(date -u '+%Y-%m-%d %H:%M UTC')" >> $GITHUB_STEP_SUMMARY
-          echo "- 状态: ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "详细统计请查看上方 **Run tieba sign** 步骤的日志。" >> $GITHUB_STEP_SUMMARY
+          {
+            echo "### 贴吧签到"
+            echo ""
+            echo "- 时间: $(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo "- 结果: ${{ job.status }}"
+          } >> "$GITHUB_STEP_SUMMARY"

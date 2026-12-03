@@ -219,8 +219,10 @@ def main():
         else:
             log("  （设置 Secret DEBUG=true 可查看具体吧名和错误）")
 
-    # 全部待签都失败才算异常；部分失败不报红
-    if forums and stats["fail"] == len(forums):
+    # 只有"待签数量 >= 2 且全部失败"才报红。
+    # 单个固定失败的吧（权限/已解散等）不应让每天每次运行都显示红色，
+    # 否则通知疲劳，反而看不到真正的 BDUSS 失效。
+    if len(forums) >= 2 and stats["fail"] == len(forums):
         return 1
     return 0
 
